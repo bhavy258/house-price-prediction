@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="hero">
+    <h1>Ahmedabad House Price Predictor</h1>
+    <p>Smart valuation in seconds with cleaner design and insights.</p>
+</section>
+
+<section class="hero-banner card">
+    <img src="https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1400&q=80" alt="Modern luxury house exterior">
+    <div class="hero-banner-content">
+        <h2>Find Beautiful Homes with Smart Pricing</h2>
+        <p>Explore premium property trends and estimate value with confidence.</p>
+    </div>
+</section>
+
+<div class="grid two-col">
+    <article class="card">
+        <h2>Home Page</h2>
+        <p class="card-sub">Enter property details and get your expected market price.</p>
+
+        <form method="POST">
+            <label>Locality</label>
+            <select name="locality" required>
+                <option value="" disabled selected>Select locality</option>
+                {% for loc in localities %}
+                <option value="{{ loc }}">{{ loc }}</option>
+                {% endfor %}
+            </select>
+
+            <label>Furnishing</label>
+            <select name="furnishing" required>
+                <option value="" disabled selected>Select furnishing</option>
+                {% for f in furnishings %}
+                <option value="{{ f }}">{{ f }}</option>
+                {% endfor %}
+            </select>
+
+            <label>Property Status</label>
+            <select name="status" required>
+                <option value="" disabled selected>Select status</option>
+                {% for s in statuses %}
+                <option value="{{ s }}">{{ s }}</option>
+                {% endfor %}
+            </select>
+
+            <label>BHK</label>
+            <input type="number" name="bhk" min="1" max="9" required placeholder="e.g. 2">
+
+            <label>Area (sqft)</label>
+            <input type="number" name="area_sqft" min="250" max="12000" required placeholder="e.g. 1250">
+
+            <button type="submit">Predict Price</button>
+        </form>
+
+        {% if error_msg %}
+        <div class="error">⚠️ {{ error_msg }}</div>
+        {% endif %}
+
+        {% if prediction %}
+        <div class="result">Predicted Price: {{ prediction }}</div>
+        {% endif %}
+
+        {% if prediction_range %}
+        <div class="range">{{ prediction_range }}</div>
+        {% endif %}
+    </article>
+
+    <article class="card info-card">
+        <h2>Why this app?</h2>
+        <ul>
+            <li>Fast model-based estimate using your property inputs.</li>
+            <li>Shows market min-max range for better decision support.</li>
+            <li>Attractive dashboard-ready flow for home buyers.</li>
+        </ul>
+        <a class="cta-link" href="{{ url_for('analysis') }}">Go to Analysis Dashboard →</a>
+    </article>
+</div>
+
+<section class="card gallery-card">
+    <h2>Featured Beautiful Homes</h2>
+    <div class="image-gallery">
+        <img src="https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=900&q=80" alt="Elegant villa with garden">
+        <img src="https://images.unsplash.com/photo-1600566753190-17f0baa2a6c3?auto=format&fit=crop&w=900&q=80" alt="Contemporary home with pool">
+        <img src="https://images.unsplash.com/photo-1613977257363-707ba9348227?auto=format&fit=crop&w=900&q=80" alt="Premium modern residential house">
+    </div>
+</section>
+
+{% if prediction %}
+<section class="card chart-card">
+    <h2>Price Comparison Chart</h2>
+    <canvas id="priceChart"></canvas>
+</section>
+
+<section class="card chart-card">
+    <h2>EMI Calculator (Based on Predicted Price)</h2>
+    <p class="card-sub">Adjust down payment, interest rate, and tenure to plan your monthly budget.</p>
+    <div class="emi-grid">
+        <div>
+            <label for="downPayment">Down Payment (%)</label>
+            <input id="downPayment" type="range" min="10" max="80" step="1" value="20">
+            <p class="mini-text"><span id="downPaymentVal">20</span>%</p>
+        </div>
+        <div>
+            <label for="interestRate">Interest Rate (% yearly)</label>
+            <input id="interestRate" type="range" min="6" max="14" step="0.1" value="8.5">
+            <p class="mini-text"><span id="interestRateVal">8.5</span>%</p>
+        </div>
+        <div>
+            <label for="loanYears">Loan Tenure (Years)</label>
+            <input id="loanYears" type="range" min="5" max="30" step="1" value="20">
+            <p class="mini-text"><span id="loanYearsVal">20</span> years</p>
+        </div>
+    </div>
+    <div class="emi-result-box">
+        <p>Estimated Monthly EMI</p>
+        <h3 id="emiResult">₹ 0</h3>
+    </div>
+</section>
+{% endif %}
+
+{% if prediction_raw %}
+<script>
+    const predictedPrice = {{ prediction_raw }};
+    const minMarket = {{ min_price_raw }};
+    const maxMarket = {{ max_price_raw }};
+
+    const ctx = document.getElementById("priceChart").getContext("2d");
+    new Chart(ctx, {
+        type: "bar",
+        data: {
+            labels: ["Predicted Price", "Min Market", "Max Market"],
+            datasets: [{
+                label: "Price in ₹",
+                data: [predictedPrice, minMarket, maxMarket],
+                borderRadius: 10,
+                borderWidth: 0,
+                backgroundColor: ["#3b82f6", "#14b8a6", "#8b5cf6"]
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: {
+                    display: false
+                }
+            }
+        }
+    });
+
+    const downPaymentInput = document.getElementById("downPayment");
+    const interestRateInput = document.getElementById("interestRate");
+    const loanYearsInput = document.getElementById("loanYears");
+    const downPaymentVal = document.getElementById("downPaymentVal");
+    const interestRateVal = document.getElementById("interestRateVal");
+    const loanYearsVal = document.getElementById("loanYearsVal");
+    const emiResult = document.getElementById("emiResult");
+
+    const formatINR = (value) => {
+        return new Intl.NumberFormat("en-IN", {
+            maximumFractionDigits: 0
+        }).format(value);
+    };
+
+    const updateEMI = () => {
+        const downPct = Number(downPaymentInput.value);
+        const annualRate = Number(interestRateInput.value);
+        const years = Number(loanYearsInput.value);
+
+        downPaymentVal.textContent = downPct;
+        interestRateVal.textContent = annualRate.toFixed(1);
+        loanYearsVal.textContent = years;
+
+        const principal = predictedPrice * (1 - downPct / 100);
+        const monthlyRate = annualRate / 12 / 100;
+        const months = years * 12;
+
+        const emi = principal * monthlyRate * Math.pow(1 + monthlyRate, months) /
+            (Math.pow(1 + monthlyRate, months) - 1);
+
+        emiResult.textContent = `₹ ${formatINR(isFinite(emi) ? emi : 0)}`;
+    };
+
+    downPaymentInput.addEventListener("input", updateEMI);
+    interestRateInput.addEventListener("input", updateEMI);
+    loanYearsInput.addEventListener("input", updateEMI);
+    updateEMI();
+</script>
+{% endif %}
+{% endblock %}

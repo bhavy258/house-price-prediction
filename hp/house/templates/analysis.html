@@ -1,0 +1,211 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="hero">
+    <h1>Market Analysis Dashboard</h1>
+    <p>Visual insights from Ahmedabad property data.</p>
+</section>
+
+<section class="hero-banner card">
+    <img src="https://images.unsplash.com/photo-1512917774080-9991f1c4c750?auto=format&fit=crop&w=1400&q=80" alt="Luxury home with modern architecture">
+    <div class="hero-banner-content">
+        <h2>Data Meets Design</h2>
+        <p>Understand price behavior while enjoying a premium website look.</p>
+    </div>
+</section>
+
+<div class="grid stats-grid">
+    <div class="card stat-box">
+        <h3>Total Properties</h3>
+        <p>{{ total_properties }}</p>
+    </div>
+    <div class="card stat-box">
+        <h3>Average Price</h3>
+        <p>{{ format_inr(avg_price) }}</p>
+    </div>
+    <div class="card stat-box">
+        <h3>Lowest Price</h3>
+        <p>{{ format_inr(min_price) }}</p>
+    </div>
+    <div class="card stat-box">
+        <h3>Highest Price</h3>
+        <p>{{ format_inr(max_price) }}</p>
+    </div>
+</div>
+
+<div class="grid two-col">
+    <section class="card chart-card">
+        <h2>Top Localities by Avg Price</h2>
+        <canvas id="localityChart"></canvas>
+    </section>
+    <section class="card chart-card">
+        <h2>Average Price by BHK</h2>
+        <canvas id="bhkChart"></canvas>
+    </section>
+</div>
+
+<div class="grid two-col">
+    <section class="card chart-card">
+        <h2>Furnishing Distribution (Pie)</h2>
+        <canvas id="furnishingPieChart"></canvas>
+    </section>
+    <section class="card chart-card">
+        <h2>Area vs Price (Bubble)</h2>
+        <canvas id="areaPriceBubbleChart"></canvas>
+    </section>
+</div>
+
+<div class="grid two-col">
+    <section class="card chart-card">
+        <h2>Property Status Distribution</h2>
+        <canvas id="statusDonutChart"></canvas>
+    </section>
+    <section class="card chart-card">
+        <h2>Best Value Localities</h2>
+        <p class="card-sub">Lower average price per sqft with enough listings.</p>
+        <div class="table-wrap">
+            <table class="insight-table">
+                <thead>
+                    <tr>
+                        <th>Locality</th>
+                        <th>Avg ₹/sqft</th>
+                        <th>Avg Price</th>
+                        <th>Listings</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in best_value_rows %}
+                    <tr>
+                        <td>{{ row.locality }}</td>
+                        <td>{{ format_inr(row.avg_price_per_sqft) }}</td>
+                        <td>{{ format_inr(row.avg_price) }}</td>
+                        <td>{{ row.total_listings }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+
+<section class="card gallery-card">
+    <h2>Inspiration Gallery</h2>
+    <div class="image-gallery">
+        <img src="https://images.unsplash.com/photo-1600047509807-ba8f99d2cdde?auto=format&fit=crop&w=900&q=80" alt="Stylish duplex house exterior">
+        <img src="https://images.unsplash.com/photo-1600607687644-c7171b42498f?auto=format&fit=crop&w=900&q=80" alt="Beautiful house front view">
+        <img src="https://images.unsplash.com/photo-1605146769289-440113cc3d00?auto=format&fit=crop&w=900&q=80" alt="Modern luxury bungalow">
+    </div>
+</section>
+
+<script>
+    const localityLabels = {{ locality_labels | tojson }};
+    const localityAvgPrices = {{ locality_avg_prices | tojson }};
+    const bhkLabels = {{ bhk_labels | tojson }};
+    const bhkAvgPrices = {{ bhk_avg_prices | tojson }};
+    const furnishingLabels = {{ furnishing_labels | tojson }};
+    const furnishingCounts = {{ furnishing_counts | tojson }};
+    const statusLabels = {{ status_labels | tojson }};
+    const statusCounts = {{ status_counts | tojson }};
+    const areaPriceBubblePoints = {{ area_price_bubble_points | tojson }};
+
+    new Chart(document.getElementById("localityChart"), {
+        type: "bar",
+        data: {
+            labels: localityLabels,
+            datasets: [{
+                label: "Avg Price (₹)",
+                data: localityAvgPrices,
+                borderWidth: 0,
+                borderRadius: 8,
+                backgroundColor: "#0ea5e9"
+            }]
+        },
+        options: { responsive: true }
+    });
+
+    new Chart(document.getElementById("bhkChart"), {
+        type: "line",
+        data: {
+            labels: bhkLabels,
+            datasets: [{
+                label: "Avg Price (₹)",
+                data: bhkAvgPrices,
+                fill: true,
+                tension: 0.35,
+                borderColor: "#8b5cf6",
+                backgroundColor: "rgba(139, 92, 246, 0.18)",
+                pointBackgroundColor: "#8b5cf6"
+            }]
+        },
+        options: { responsive: true }
+    });
+
+    new Chart(document.getElementById("furnishingPieChart"), {
+        type: "pie",
+        data: {
+            labels: furnishingLabels,
+            datasets: [{
+                data: furnishingCounts,
+                backgroundColor: ["#0ea5e9", "#8b5cf6", "#14b8a6", "#f59e0b"]
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: { position: "bottom" }
+            }
+        }
+    });
+
+    new Chart(document.getElementById("areaPriceBubbleChart"), {
+        type: "bubble",
+        data: {
+            datasets: [{
+                label: "Area vs Price",
+                data: areaPriceBubblePoints,
+                backgroundColor: "rgba(37, 99, 235, 0.35)",
+                borderColor: "#1d4ed8",
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                x: {
+                    title: {
+                        display: true,
+                        text: "Area (sqft)"
+                    }
+                },
+                y: {
+                    title: {
+                        display: true,
+                        text: "Price (₹)"
+                    }
+                }
+            },
+            plugins: {
+                legend: { display: false }
+            }
+        }
+    });
+
+    new Chart(document.getElementById("statusDonutChart"), {
+        type: "doughnut",
+        data: {
+            labels: statusLabels,
+            datasets: [{
+                data: statusCounts,
+                backgroundColor: ["#2563eb", "#14b8a6", "#f97316", "#8b5cf6", "#ef4444"]
+            }]
+        },
+        options: {
+            responsive: true,
+            cutout: "65%",
+            plugins: {
+                legend: { position: "bottom" }
+            }
+        }
+    });
+</script>
+{% endblock %}
